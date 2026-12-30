@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Quán phở bò Thoa Văn Lâm</title>
+</head>
+<body style="margin:0">
+<meta name="claude:search" content="Ứng dụng gọi món bằng mã QR cho quán phở bò kho bình dân. Khách chọn món, tô thường hoặc lớn, gửi đơn theo số bàn; quán xem đơn và tạo mã QR cho từng bàn.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=Be+Vietnam+Pro:wght@400;500;700&display=swap">
+<style>
+/* Bố cục: biển hiệu quán, danh sách tô một cột (hai cột trên màn rộng), thanh giỏ hàng cố định đáy */
+:root{--bg:#f3f6f4;--card:#fff;--fg:#1f2a26;--mute:#5d6b65;--line:#d9e2de;--red:#b3301f;--on-red:#fff;--herb:#2f6b45;--amber:#f2b134;--soft:#fbeee9}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#121a17;--card:#1b2622;--fg:#eef3f0;--mute:#a3b3ac;--line:#31403a;--red:#e05a43;--on-red:#170a07;--herb:#7cc596;--soft:#35221e;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#121a17;--card:#1b2622;--fg:#eef3f0;--mute:#a3b3ac;--line:#31403a;--red:#e05a43;--on-red:#170a07;--herb:#7cc596;--soft:#35221e;color-scheme:dark}
+body{background:var(--bg);color:var(--fg);font:15px/1.5 "Be Vietnam Pro",system-ui,sans-serif}
+*{box-sizing:border-box}
+.wrap{max-width:860px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:12px 110px}
+h1,h2,h3{font-family:"Baloo 2",system-ui,sans-serif;line-height:1.25;margin:0;text-wrap:balance}
+.sign{background:var(--red);color:var(--on-red);border-radius:6px;padding:16px;border:3px double var(--amber);text-align:center}
+.sign h1{font-size:2rem;font-weight:800;text-transform:uppercase}
+.sign p{margin:2px 0 0}
+.demo{font-size:13px;color:var(--mute);margin:10px 0 0;text-align:center}
+nav{display:flex;gap:8px;margin-top:12px}
+button,select,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border:1px solid var(--line);background:var(--card);border-radius:999px;padding:8px 14px;min-height:40px}
+button.on{background:var(--fg);color:var(--bg);border-color:var(--fg)}
+button.main{background:var(--red);color:var(--on-red);border-color:var(--red);font-weight:700}
+button:disabled{opacity:.5;cursor:default}
+:focus-visible{outline:3px solid var(--amber);outline-offset:2px}
+nav button{flex:1}
+input,select,textarea{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:9px 12px;width:100%;min-width:0;font-size:16px}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.between{justify-content:space-between}
+h2{font-size:1.4rem;margin:22px 0 10px;color:var(--herb)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,360px),1fr));gap:10px}
+.dish{display:grid;grid-template-columns:96px minmax(0,1fr);gap:12px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px}
+.dish svg{width:96px;height:96px}
+.dish h3{font-size:1.15rem}
+.dish p{margin:2px 0 8px;color:var(--mute);font-size:13.5px}
+.price{font-weight:700;font-variant-numeric:tabular-nums;color:var(--red)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:10px}
+.bar{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);padding:10px max(16px,env(safe-area-inset-right,0px)) calc(10px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px))}
+.bar button{display:block;width:100%;max-width:828px;margin:auto}
+dialog{width:min(520px,100% - 20px);max-height:88vh;border:1px solid var(--line);border-radius:18px;background:var(--bg);color:var(--fg);padding:16px}
+dialog::backdrop{background:#0008}
+.chips button{font-size:13px;padding:5px 12px;min-height:34px}
+.line{border-bottom:1px solid var(--line);padding:10px 0}
+.qty button{width:40px;padding:0}
+.tag{display:inline-block;border-radius:999px;background:var(--soft);padding:2px 10px;font-size:13px;font-weight:700}
+.qrs{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.qr{background:#fff;color:#111;border-radius:10px;padding:12px;text-align:center;border:2px solid #b3301f;break-inside:avoid}
+.qr img,.qr canvas{width:100%!important;height:auto!important}
+.err{color:var(--red);font-weight:700}
+@media print{nav,.demo,.sign,.noprint,.bar{display:none!important}.wrap{padding:0}}
+</style>
+<div class="wrap">
+  <header class="sign"><h1>Quán phở bò Thoa Văn Lâm</h1><p>Quán bình dân, nấu mỗi ngày</p></header>
+  <p class="demo" id="demo" hidden>Bản xem thử: đơn chỉ lưu trên máy này, chưa gửi đến quán.</p>
+  <nav id="nav"></nav>
+  <main id="main"></main>
+</div>
+<div class="bar" id="bar" hidden><button class="main" id="open"></button></div>
+<dialog id="dlg"></dialog>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script>
+var ONLINE = !!(window.google && google.script && google.script.run);
+var MENU = [
+ {id:"p1",nhom:"Phở bò kho",ten:"Phở bò kho truyền thống",mota:"Nạm mềm, cà rốt, nước kho sả quế đậm đà",gia:45000,lon:10000,kieu:"nam"},
+ {id:"p2",nhom:"Phở bò kho",ten:"Phở bò kho gân",mota:"Gân hầm lâu, dẻo mà không dai",gia:55000,lon:10000,kieu:"gan"},
+ {id:"p3",nhom:"Phở bò kho",ten:"Phở bò kho bò viên",mota:"Bò viên dai giòn cùng nước kho nóng hổi",gia:45000,lon:10000,kieu:"vien"},
+ {id:"p4",nhom:"Phở bò kho",ten:"Phở bò kho đặc biệt",mota:"Đủ nạm, gân, bò viên và trứng trần",gia:65000,lon:10000,kieu:"db"},
+ {id:"f1",nhom:"Phở tươi",ten:"Phở tái",mota:"Bò tái mềm, nước dùng trong, ngọt xương",gia:40000,lon:10000,kieu:"tai"},
+ {id:"f2",nhom:"Phở tươi",ten:"Phở tái nạm",mota:"Tái và nạm trong một tô",gia:45000,lon:10000,kieu:"tainam"},
+ {id:"f3",nhom:"Phở tươi",ten:"Phở bò viên",mota:"Bò viên nóng hổi, hành ngò thơm",gia:40000,lon:10000,kieu:"taivien"},
+ {id:"h1",nhom:"Hủ tiếu (phở khô)",ten:"Hủ tiếu khô bò viên",mota:"Bánh trộn khô, kèm chén nước dùng",gia:40000,lon:10000,kieu:"khovien"},
+ {id:"h2",nhom:"Hủ tiếu (phở khô)",ten:"Hủ tiếu khô đặc biệt",mota:"Bánh trộn khô, đủ loại thịt, kèm chén nước dùng",gia:55000,lon:10000,kieu:"khodb"},
+ {id:"b1",nhom:"Bò kho bánh mì",ten:"Bò kho bánh mì",mota:"Tô bò kho nạm kèm một ổ bánh mì",gia:45000,kieu:"bkbm"},
+ {id:"b2",nhom:"Bò kho bánh mì",ten:"Bò kho bánh mì đặc biệt",mota:"Nạm, gân và một ổ bánh mì",gia:60000,kieu:"bkbm"},
+ {id:"t1",nhom:"Ăn kèm",ten:"Bánh mì thêm",mota:"Ổ giòn để chấm nước kho",gia:5000,kieu:"mi"},
+ {id:"t2",nhom:"Ăn kèm",ten:"Quẩy",mota:"Một phần 3 cái",gia:8000,kieu:"quay"},
+ {id:"t3",nhom:"Ăn kèm",ten:"Trứng trần",mota:"Một quả",gia:7000,kieu:"trung"},
+ {id:"n1",nhom:"Nước uống",ten:"Trà đá",mota:"Ly mát lạnh",gia:3000,kieu:"tra"},
+ {id:"n2",nhom:"Nước uống",ten:"Nước sâm",mota:"Nhà nấu, ít ngọt",gia:12000,kieu:"sam"}
+];
+var OPTS = ["Không hành","Không rau giá","Ít bánh","Nhiều nước","Không cay"];
+var STATUS = ["Đã nhận","Đang làm","Đã bưng ra","Đã thu tiền","Đã huỷ"];
+var mem = {};
+function load(k,d){try{var v=localStorage.getItem(k);return v?JSON.parse(v):(k in mem?mem[k]:d)}catch(e){return k in mem?mem[k]:d}}
+function save(k,v){mem[k]=v;try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
+function esc(s){return String(s).replace(/[&<>"']/g,function(c){return "&#"+c.charCodeAt(0)+";"})}
+function vnd(n){return Number(n).toLocaleString("vi-VN")+"đ"}
+function $(id){return document.getElementById(id)}
+function item(id){return MENU.filter(function(m){return m.id===id})[0]}
+
+var view="menu", table=0, cart=[], mine=load("mine",[]), pin="", baseUrl="", tables=12, staffOrders=[], hideTabs=false, tableLocked=false, msg="", mang=false, khach=load("khach",{ten:"",sdt:""});
+// Chỉ mở thẳng link của Google Maps, còn lại thì tìm theo địa chỉ
+function banDo(d){var m=d.match(/https:\/\/(maps\.app\.goo\.gl|goo\.gl\/maps|maps\.google\.com|(www\.)?google\.com(\.vn)?\/maps)([\/?][^\s]*)?(?=\s|$)/);return m?m[0]:"https://www.google.com/maps/search/?api=1&query="+encodeURIComponent(d)}
+function noi(o){return Number(o.ban)?"Bàn "+o.ban:"Mang đi"}
+
+/* Máy chủ: Google Apps Script khi chạy thật, bộ nhớ trình duyệt khi xem thử */
+function call(name,args){
+  if(ONLINE) return new Promise(function(ok,no){var r=google.script.run.withSuccessHandler(ok).withFailureHandler(no);r[name].apply(r,args)});
+  var db=load("orders",[]);
+  if(name==="placeOrder"){
+    var o=args[0], old=db.filter(function(x){return x.id===o.id})[0]; if(old) return Promise.resolve(old);
+    var rows=o.items.map(function(l){var m=item(l.id);return {ten:m.ten+(l.lon?" (tô lớn)":""),sl:l.sl,gia:m.gia+(l.lon?m.lon:0),ghichu:l.opts.join(", ")}});
+    var order={id:o.id,ban:o.ban,ten:o.ten,sdt:o.sdt,items:rows,note:o.note,tong:rows.reduce(function(s,r){return s+r.gia*r.sl},0),trangthai:STATUS[0],luc:new Date().toISOString()};
+    db.push(order);save("orders",db.slice(-50));return Promise.resolve(order);
+  }
+  if(name==="myOrders") return Promise.resolve(db.filter(function(x){return args[0].indexOf(x.id)>=0}));
+  if(name==="nhoGiao"){var g;db.forEach(function(x){if(x.id===args[0]){x.sdt=args[1];x.diachi=args[2];g=x}});save("orders",db);return Promise.resolve(g)}
+  if(name==="listOrders") return Promise.resolve(db);
+  if(name==="setStatus"){db.forEach(function(x){if(x.id===args[1])x.trangthai=args[2]});save("orders",db);return Promise.resolve(db)}
+}
+
+/* Hình tô phở vẽ bằng SVG */
+function art(k){
+  var s='<svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="49" fill="#f2b134" opacity=".18"/>';
+  function c(x,y,r,f){s+='<circle cx="'+x+'" cy="'+y+'" r="'+r+'" fill="'+f+'"/>'}
+  function p(d,f,st,w){s+='<path d="'+d+'" fill="'+(f||"none")+'"'+(st?' stroke="'+st+'" stroke-width="'+(w||3)+'" stroke-linecap="round"':'')+'/>'}
+  if(k==="mi"){p("M14 62Q20 34 62 28Q92 28 86 46Q74 68 34 74Q14 76 14 62Z","#d99a45");p("M34 48l10 12M50 40l10 12M66 35l8 10",0,"#f6d79c",4)}
+  else if(k==="quay"){[30,50,70].forEach(function(x){p("M"+x+" 22Q"+(x+8)+" 50 "+x+" 78",0,"#c9862f",13);p("M"+x+" 26Q"+(x+7)+" 50 "+x+" 74",0,"#eebd62",3)})}
+  else if(k==="trung"){p("M18 52Q16 24 48 24Q84 22 84 52Q86 78 52 78Q20 80 18 52Z","#fffaf0","#d8cfbd",2);c(50,50,15,"#f4a21f");c(45,45,4,"#ffd36b")}
+  else if(k==="tra"||k==="sam"){var f=k==="tra"?"#cfa63c":"#6d3b22";p("M28 20h44l-6 64H34Z",f);p("M28 20h44l-6 64H34Z",0,"#8aa39a",3);p("M40 34h14v14H40ZM50 52h12v12H50Z","#ffffff99");p("M62 8L52 70",0,"#b3301f",4)}
+  else{
+    var kho=k.indexOf("kho")===0, trong=k.indexOf("tai")===0, loai=k;
+    k=({tai:"tai",tainam:"nam",taivien:"vien",khovien:"vien",khodb:"db",bkbm:"nam"})[k]||k;
+    c(50,50,44,"#fdfdfb");c(50,50,40,"#2d5d8a");c(50,50,36,"#fdfdfb");c(50,50,33,kho?"#f3e3bd":trong?"#d9a441":"#b4481c");
+    p("M24 44q12-12 24 0t26-2M22 54q14-10 28 2t28-4M28 65q12-8 22 0t22-3",0,kho?"#fffdf4":"#fbe6b8",3);
+    if(k==="tai"||loai==="tainam"){p("M34 62q10-12 22-2q-8 14-22 2Z","#d9766a");p("M54 32q14-6 16 8q-12 8-16-8Z","#d9766a")}
+    if(k==="nam"||k==="db"){p("M30 34l18-6 6 14-18 7Z","#6e2c17");p("M34 38l15-5",0,"#c98a63",2)}
+    if(k==="gan"||k==="db"){p("M52 62q14-10 20 2q-8 14-20 8Z","#e6b566");p("M57 66l10-3",0,"#fff1c9",2)}
+    if(k==="vien"||k==="db"){c(64,38,8,"#9a6049");c(k==="db"?34:40,62,8,"#9a6049");if(k==="vien")c(56,62,8,"#9a6049")}
+    if(k==="db"){c(50,50,9,"#fffaf0");c(50,50,5,"#f4a21f")}
+    c(40,54,5,"#ee7a1e");c(68,52,5,"#ee7a1e");
+    p("M56 24q10-4 12 5q-9 4-12-5ZM24 56q9-1 9 8q-9 2-9-8Z","#3f8a4b");c(48,44,2,"#7fbf5a");c(60,56,2,"#7fbf5a");c(37,70,2,"#7fbf5a")
+    if(loai==="bkbm"){p("M52 80Q56 62 82 60Q98 62 92 76Q82 92 62 93Q50 92 52 80Z","#d99a45","#fdfdfb",2);p("M64 73l6 9M76 68l6 9",0,"#f6d79c",3)}
+  }
+  return s+"</svg>";
+}
+
+function total(){return cart.reduce(function(s,l){var m=item(l.id);return s+(m.gia+(l.lon?m.lon:0))*l.sl},0)}
+function add(id,lon){
+  var l=cart.filter(function(x){return x.id===id&&x.lon===lon&&!x.opts.length})[0];
+  if(l) l.sl=Math.min(20,l.sl+1); else cart.push({id:id,lon:lon,sl:1,opts:[]});
+  render();
+}
+
+function menuHTML(){
+  var h='<div class="row" style="margin-top:14px">'+[["0","Ăn tại quán"],["1","Mang đi"]].map(function(k){var on=mang===(k[0]==="1");return '<button style="flex:1" data-mang="'+k[0]+'" class="'+(on?"on":"")+'" aria-pressed="'+on+'">'+k[1]+'</button>'}).join("")+'</div>';
+  if(!mang){
+  h+='<div class="row between" style="margin-top:14px"><label for="ban"><b>Bàn của bạn</b></label><select id="ban" style="width:auto"'+(tableLocked?" disabled":"")+'><option value="0">Chọn bàn</option>';
+  for(var i=1;i<=tables;i++) h+='<option value="'+i+'"'+(i===table?" selected":"")+'>Bàn '+i+'</option>';
+  h+='</select></div>';
+  }
+  if(msg) h+='<p class="card" role="status">'+esc(msg)+'</p>';
+  h+='<div id="mine">'+mineHTML()+'</div>';
+  var groups=[];MENU.forEach(function(m){if(groups.indexOf(m.nhom)<0)groups.push(m.nhom)});
+  groups.forEach(function(g){
+    h+='<h2>'+esc(g)+'</h2><div class="grid">';
+    MENU.filter(function(m){return m.nhom===g}).forEach(function(m){
+      h+='<article class="dish">'+art(m.kieu)+'<div><h3>'+esc(m.ten)+'</h3><p>'+esc(m.mota)+'</p><div class="row between"><span class="price">'+vnd(m.gia)+'</span><span class="row">';
+      if(m.lon) h+='<button data-add="'+esc(m.id)+'" data-lon="1">Tô lớn +'+m.lon/1000+'k</button>';
+      h+='<button class="main" data-add="'+esc(m.id)+'" aria-label="Thêm '+esc(m.ten)+'">Thêm</button></span></div></div></article>';
+    });
+    h+='</div>';
+  });
+  return h;
+}
+var mineData=[];
+function mineHTML(){
+  var dang=mineData.filter(function(o){return o.trangthai!==STATUS[3]&&o.trangthai!==STATUS[4]&&Date.now()-new Date(o.luc)<6*3600000});
+  if(!dang.length) return "";
+  return '<h2>Đơn đang chờ của bạn</h2>'+dang.reverse().map(function(o){
+    return '<div class="card"><div class="row between"><b>'+esc(noi(o))+', '+vnd(o.tong)+'</b><span class="tag">'+esc(o.trangthai)+'</span></div><div>'+o.items.map(function(r){return esc(r.sl+" × "+r.ten)}).join("<br>")+'</div>'+(o.diachi?'<p>Sẽ giao đến: '+esc(o.diachi)+'</p>':'')+'<p><button data-giao="'+esc(o.id)+'">'+(o.diachi?"Đổi địa chỉ giao":"Nhờ giao đến chỗ tôi")+'</button></p></div>'}).join("");
+}
+function refreshMine(){
+  if(!mine.length) return;
+  call("myOrders",[mine]).then(function(r){mineData=r;var e=$("mine");if(e)e.innerHTML=mineHTML()}).catch(function(){});
+}
+
+function cartHTML(note){
+  var h='<div class="row between"><h3>Giỏ món của bạn</h3><button data-close="1">Đóng</button></div>';
+  cart.forEach(function(l,i){
+    var m=item(l.id);
+    h+='<div class="line"><div class="row between"><b>'+esc(m.ten)+(l.lon?" (tô lớn)":"")+'</b><span class="price">'+vnd((m.gia+(l.lon?m.lon:0))*l.sl)+'</span></div><div class="row qty"><button data-q="'+i+'" data-d="-1" aria-label="Bớt">−</button><b>'+l.sl+'</b><button data-q="'+i+'" data-d="1" aria-label="Thêm">+</button></div>';
+    if(m.lon||m.kieu==="bkbm") h+='<div class="row chips" style="margin-top:6px">'+OPTS.map(function(o,j){return '<button data-o="'+i+'" data-j="'+j+'" class="'+(l.opts.indexOf(o)>=0?"on":"")+'" aria-pressed="'+(l.opts.indexOf(o)>=0)+'">'+o+'</button>'}).join("")+'</div>';
+    h+='</div>';
+  });
+  if(mang) h+='<p><label for="ten">Tên người nhận</label><input id="ten" maxlength="50" autocomplete="name" value="'+esc(khach.ten)+'"></p><p><label for="sdt">Số điện thoại</label><input id="sdt" type="tel" maxlength="15" autocomplete="tel" value="'+esc(khach.sdt)+'"></p>';
+  h+='<p><label for="note">Ghi chú thêm</label><textarea id="note" rows="2" maxlength="200">'+esc(note||"")+'</textarea></p><p class="row between"><b>Tổng cộng</b><span class="price">'+vnd(total())+'</span></p><p class="err" id="err" role="alert"></p><button class="main" id="send" style="width:100%">Gửi đơn cho quán</button><p class="demo">'+(mang?"Trả tiền khi nhận món tại quán.":"Trả tiền tại quầy sau khi ăn.")+'</p>';
+  return h;
+}
+function drawCart(){var n=$("note"),note=n?n.value:"";if(!cart.length){$("dlg").close();return}$("dlg").innerHTML=cartHTML(note)}
+
+function giaoHTML(id){
+  return '<div class="row between"><h3>Giao đến chỗ bạn</h3><button data-close="1">Đóng</button></div><p><label for="gsdt">Số điện thoại</label><input id="gsdt" type="tel" maxlength="15" autocomplete="tel" value="'+esc(khach.sdt)+'"></p><p><a target="_blank" rel="noopener" href="https://www.google.com/maps">📍 Mở Google Maps để tìm chỗ của bạn</a><br><small>Chạm giữ đúng vị trí, bấm Chia sẻ, sao chép đường link rồi quay lại dán vào ô dưới.</small></p><p><label for="gdc">Địa chỉ hoặc link Google Maps</label><textarea id="gdc" rows="3" maxlength="500" placeholder="Số nhà, đường, điểm dễ nhận ra"></textarea></p><p><a id="xem" target="_blank" rel="noopener" hidden>Xem thử trên bản đồ</a></p><p class="err" id="err" role="alert"></p><button class="main" data-gui="'+esc(id)+'" style="width:100%">Gửi cho quán</button><p class="demo">Quán chỉ dùng thông tin này để liên hệ giao đơn.</p>';
+}
+var sendId="";
+function send(){
+  if(mang){
+    khach={ten:$("ten").value.trim(),sdt:$("sdt").value.replace(/[\s.-]/g,"")};
+    if(!khach.ten){$("err").textContent="Bạn cho quán xin tên người nhận.";return}
+    if(!/^0\d{8,10}$/.test(khach.sdt)){$("err").textContent="Số điện thoại chưa đúng. Ví dụ: 0901234567.";return}
+    save("khach",khach);
+  }else if(!table){$("err").textContent="Bạn chưa chọn bàn. Đóng giỏ rồi chọn bàn ở đầu trang.";return}
+  var b=$("send");b.disabled=true;b.textContent="Đang gửi…";
+  sendId=sendId||(Date.now().toString(36)+Math.random().toString(36).slice(2,10));
+  call("placeOrder",[{id:sendId,ban:mang?0:table,ten:mang?khach.ten:"",sdt:mang?khach.sdt:"",items:cart,note:$("note").value.trim()}]).then(function(o){
+    mine=mine.concat(o.id).slice(-5);save("mine",mine);sendId="";cart=[];$("dlg").close();
+    msg=ONLINE?(mang?"Quán đã nhận đơn mang đi. Bạn chờ quán làm nhé.":"Quán đã nhận đơn. Bạn ngồi chờ chút nhé."):"Đã ghi đơn thử. Bấm “Quán” để xem đơn.";
+    mineData=mineData.filter(function(x){return x.id!==o.id}).concat(o);render();scrollTo(0,0);refreshMine();
+  }).catch(function(e){b.disabled=false;b.textContent="Gửi lại";$("err").textContent="Chưa gửi được: "+(e.message||"mất mạng")+". Thử lại hoặc báo nhân viên."});
+}
+
+function staffHTML(){
+  if(ONLINE&&!pin) return '<div class="card" style="margin-top:14px"><label for="pin">Mã PIN của quán</label><input id="pin" type="password" autocomplete="off"><p class="err">'+esc(msg)+'</p><button class="main" id="login">Vào xem đơn</button></div>';
+  var open=staffOrders.filter(function(o){return o.trangthai!==STATUS[3]&&o.trangthai!==STATUS[4]});
+  var h='<h2>Đơn đang chờ ('+open.length+')</h2>'+(msg?'<p class="err">'+esc(msg)+'</p>':'');
+  if(!open.length) h+='<p class="card">Chưa có đơn nào. Đơn mới sẽ tự hiện ở đây.</p>';
+  open.forEach(function(o){
+    var i=STATUS.indexOf(o.trangthai);
+    h+='<div class="card"><div class="row between"><h3>'+esc(noi(o))+'</h3><span class="tag">'+esc(o.trangthai)+'</span></div><small>'+esc(new Date(o.luc).toLocaleTimeString("vi-VN",{hour:"2-digit",minute:"2-digit"}))+'</small>'+(Number(o.ban)?'':'<p><b>'+esc(o.ten)+'</b>, '+esc(o.sdt)+'</p>')+(o.diachi?'<p class="card"><b>Cần giao:</b> '+esc(o.sdt)+'<br>'+esc(o.diachi)+'<br><a target="_blank" rel="noopener" href="'+esc(banDo(o.diachi))+'">Mở bản đồ</a></p>':'')+'<div>'+o.items.map(function(r){return '<b>'+esc(r.sl)+' × '+esc(r.ten)+'</b>'+(r.ghichu?'<br><small>'+esc(r.ghichu)+'</small>':'')}).join("<br>")+'</div>'+(o.note?'<p>Ghi chú: '+esc(o.note)+'</p>':'')+'<p class="price">'+vnd(o.tong)+'</p><div class="row"><button class="main" data-s="'+esc(o.id)+'" data-n="'+STATUS[i+1]+'">'+["Bắt đầu làm",(Number(o.ban)&&!o.diachi?"Đã bưng ra":"Đã giao khách"),"Đã thu tiền"][i]+'</button><button data-s="'+esc(o.id)+'" data-n="Đã huỷ">Huỷ đơn</button></div></div>';
+  });
+  return h;
+}
+function refreshStaff(){
+  if(view!=="staff"||(ONLINE&&!pin)) return;
+  call("listOrders",[pin]).then(function(r){staffOrders=r;msg="";if(view==="staff")$("main").innerHTML=staffHTML()}).catch(function(e){msg=e.message||"Mất kết nối";if(/PIN/.test(msg))pin="";$("main").innerHTML=staffHTML()});
+}
+
+function qrHTML(){
+  return '<div class="noprint"><h2>Mã QR cho từng bàn</h2><div class="card"><label for="url">Đường link của quán (kết thúc bằng /exec)</label><input id="url" type="url" value="'+esc(baseUrl)+'" placeholder="https://script.google.com/macros/s/…/exec"><label for="num">Số bàn</label><input id="num" type="number" min="1" max="50" value="'+tables+'">'+(ONLINE?'<p><button class="main" id="print">In mã QR</button></p>':'')+'</div></div><div class="qrs" id="qrs"></div>';
+}
+function drawQR(){
+  var box=$("qrs");if(!box)return;box.innerHTML="";
+  var ok=/^https:\/\//.test(baseUrl);
+  for(var i=1;i<=(ok?tables:1);i++){
+    var d=document.createElement("div");d.className="qr";d.innerHTML='<b>'+(ok?"BÀN "+i:"MÃ MẪU")+'</b><div></div><small>'+(ok?"Quét để gọi món":"Chưa dùng được. Dán link quán ở trên.")+'</small>';
+    box.appendChild(d);
+    if(window.QRCode) new QRCode(d.children[1],{text:ok?baseUrl+(baseUrl.indexOf("?")<0?"?":"&")+"ban="+i:"MA MAU",width:320,height:320,correctLevel:QRCode.CorrectLevel.M});
+    else d.children[1].textContent="Không tải được thư viện QR";
+  }
+}
+
+function render(){
+  var tabs=hideTabs?[]:[["menu","Thực đơn"],["staff","Quán"],["qr","Mã QR"]];
+  $("nav").innerHTML=tabs.map(function(t){return '<button data-v="'+t[0]+'" class="'+(view===t[0]?"on":"")+'">'+t[1]+'</button>'}).join("");
+  $("main").innerHTML=view==="menu"?menuHTML():view==="staff"?staffHTML():qrHTML();
+  if(view==="qr")drawQR();
+  var n=cart.reduce(function(s,l){return s+l.sl},0);
+  $("bar").hidden=view!=="menu"||!n;
+  $("open").textContent="Xem giỏ: "+n+" món, "+vnd(total());
+}
+
+document.addEventListener("click",function(e){
+  var b=e.target.closest("button");if(!b)return;var d=b.dataset;
+  if(d.v){view=d.v;msg="";render();refreshStaff()}
+  else if(d.giao){$("dlg").innerHTML=giaoHTML(d.giao);$("dlg").showModal()}
+  else if(d.gui){
+    var sdt=$("gsdt").value.replace(/[\s.-]/g,""),dc=$("gdc").value.trim();
+    if(!/^0\d{8,10}$/.test(sdt)){$("err").textContent="Số điện thoại chưa đúng. Ví dụ: 0901234567.";return}
+    if(dc.length<5){$("err").textContent="Bạn cho quán xin địa chỉ rõ hơn.";return}
+    b.disabled=true;call("nhoGiao",[d.gui,sdt,dc]).then(function(o){khach.sdt=sdt;save("khach",khach);$("dlg").close();mineData=mineData.map(function(x){return x.id===o.id?o:x});msg="Quán đã nhận địa chỉ và sẽ gọi cho bạn.";render()}).catch(function(e){b.disabled=false;$("err").textContent="Chưa gửi được: "+(e.message||"mất mạng")});
+  }
+  else if(d.mang){mang=d.mang==="1";sendId="";msg="";render()}
+  else if(d.add){msg="";add(d.add,!!d.lon)}
+  else if(b.id==="open"){$("dlg").innerHTML=cartHTML("");$("dlg").showModal()}
+  else if(d.close)$("dlg").close();
+  else if(d.q!==undefined){var l=cart[d.q];l.sl=Math.min(20,l.sl+Number(d.d));if(l.sl<1)cart.splice(d.q,1);sendId="";drawCart();render()}
+  else if(d.o!==undefined){var a=cart[d.o].opts,o=OPTS[d.j],k=a.indexOf(o);k<0?a.push(o):a.splice(k,1);sendId="";drawCart()}
+  else if(b.id==="send")send();
+  else if(b.id==="login"){pin=$("pin").value;msg="";refreshStaff()}
+  else if(d.s){
+    if(d.n==="Đã huỷ"&&!d.sure){d.sure=1;b.textContent="Bấm lần nữa để huỷ";return}
+    b.disabled=true;call("setStatus",[pin,d.s,d.n]).then(refreshStaff).catch(function(){b.disabled=false;b.textContent="Lỗi, bấm lại"});
+  }
+  else if(b.id==="print")window.print();
+});
+document.addEventListener("input",function(e){
+  if(e.target.id!=="gdc")return;var v=e.target.value.trim(),a=$("xem");a.hidden=v.length<5;a.href=banDo(v);
+});
+document.addEventListener("change",function(e){
+  if(e.target.id==="ban")table=Number(e.target.value);
+  if(e.target.id==="url"){baseUrl=e.target.value.trim();drawQR()}
+  if(e.target.id==="num"){tables=Math.max(1,Math.min(50,Math.floor(Number(e.target.value))||1));drawQR()}
+});
+
+function start(cfg,params){
+  if(cfg){MENU=cfg.menu;tables=cfg.soBan;baseUrl=cfg.url}
+  var t=Number(params.ban);if(Number.isInteger(t)&&t>=1&&t<=tables){table=t;tableLocked=true}
+  hideTabs=ONLINE&&!params.quanly;
+  if(params.quanly)view="staff";
+  render();refreshMine();
+}
+$("demo").hidden=ONLINE;
+if(ONLINE){
+  $("main").innerHTML='<p class="card">Đang tải thực đơn…</p>';
+  google.script.url.getLocation(function(loc){
+    call("getConfig",[]).then(function(c){start(c,loc.parameter)}).catch(function(e){$("main").innerHTML='<p class="card err">Không tải được thực đơn. Kiểm tra mạng rồi tải lại trang.<br><small>Chi tiết: '+esc(e&&e.message||e)+'</small></p>'});
+  });
+}else start(null,{});
+setInterval(function(){view==="staff"?refreshStaff():refreshMine()},8000);
+</script>
+</body>
+</html>
